@@ -8,6 +8,7 @@ dependencies = [
     # promoted out of `analysis/` while the dependency list still described a historical analysis
     # script, and the workspace `.venv` masked it — every import resolved because some other member
     # had pulled the wheel in. A standalone install of this package would have failed on pandas.
+    "matplotlib>=3.9",
     "networkx>=3.0",
     "numpy>=2.0",
     "pandas>=2.2",
@@ -25,9 +26,12 @@ viewer = [
 ]
 
 [project.scripts]
+service4-build-input = "service4.enrichment:main"
 service4-build-v1 = "service4.artifacts:main"
 service4-build-v1-1 = "service4.artifacts_v1_1:main"
 service4-build-v2 = "service4.artifacts_v2:main"
+service4-benchmark = "service4.benchmark:main"
+service4-benchmark-figures = "service4.benchmark_figures:main"
 
 [build-system]
 requires = ["hatchling"]

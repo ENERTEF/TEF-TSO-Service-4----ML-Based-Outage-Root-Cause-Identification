@@ -3,8 +3,8 @@
 **Service:** ML-Based Outage Root Cause Identification  
 **Document Type:** Technical Manual & Service Specification  
 **Author:** Slovenian DSO Elektro Gorenjska d.d.  
-**Version:** 1.0  
-**Last Updated:** 18 Feb 2026  
+**Version:** 1.1  
+**Last Updated:** 27 Nov 2026  
 
 ---
 

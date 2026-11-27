@@ -1,0 +1,29 @@
+# See https://pre-commit.com for more information
+# Install once per clone: `uvx pre-commit install`
+default_language_version:
+  python: python3.12
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-json
+        exclude: ^\.vscode/
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: debug-statements
+      - id: mixed-line-ending
+        args: [--fix=auto]
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
+  # Notebook outputs can carry raw SCADA rows and device keys, so they are always stripped.
+  - repo: https://github.com/srstevenson/nb-clean
+    rev: 4.0.1
+    hooks:
+      - id: nb-clean
+        args:
+          - --remove-empty-cells
+          - --remove-all-notebook-metadata
