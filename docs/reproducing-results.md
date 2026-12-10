@@ -57,10 +57,25 @@ sha256sum data/processed/service4-benchmark-v1-v1-1-v2/{metrics,agreement}.csv
 
 | File | SHA-256 |
 |---|---|
+| `metrics.csv` | `23771e0795de124d65443f5cb48799f88d3c2482399b3b3c88178cf0b8c61ac1` |
+| `agreement.csv` | `1035c7d3ffb26bde2ef9b8c294c048bff4d3a94ba5bb66b7070f941df43074cf` |
+
+The figures are drawn from these tables. Their pixels can differ slightly between systems (fonts, anti-aliasing) without any change in the plotted values.
+
+## Versions
+
+The checksums above are for the current code. The results in the submitted project deliverable were produced with release `v0.1.0`. To reproduce those, check out that tag and run the same commands:
+
+```bash
+git checkout v0.1.0
+```
+
+| File | SHA-256 (`v0.1.0`) |
+|---|---|
 | `metrics.csv` | `471f72710f7e7d1d6da771d639a970c3852e009d00b0d809dfe84579ce95d4d9` |
 | `agreement.csv` | `e5cf2a560a617ae52055eb085d5559f425a797a78ac72f662a0bbc73be68a0cd` |
 
-The figures are drawn from these tables. Their pixels can differ slightly between systems (fonts, anti-aliasing) without any change in the plotted values.
+After `v0.1.0`, the enrichment stage was corrected to recognise protection points with abbreviated names (for example distance, overcurrent and differential protection) that it had classified as other points. The state machines themselves are unchanged. With the correction, every version builds more episodes, and agreement with the outage records changes by at most 1.2 percentage points on any reported metric. The ranking of the three versions does not change.
 
 ## What the numbers mean
 
