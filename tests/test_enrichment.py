@@ -65,6 +65,35 @@ class BuildClusteringInputTest(unittest.TestCase):
         for column in set(TRACE_HANDOFF_COLUMNS) | set(RETRY_HANDOFF_COLUMNS):
             self.assertIn(column, result.reset_index().columns)
 
+    def test_classifies_abbreviated_protection_names_as_protection(self) -> None:
+        names = {
+            "POINT_FULL": "ZAŠČITA",
+            "POINT_DIST": "DIST. ZAŠČ 3F",
+            "POINT_OVERCURRENT": "PRETOKOV. ZAŠČ.",
+            "POINT_AUTONOMOUS": "AVTON.PRETOK.ZA",
+            "POINT_RELAY_FAULT": "OKV.DISTA.ZAŠČ.",
+            "POINT_AUX_BREAKER": "AVT. ZAŠČ.KRMI.",
+        }
+        frame = logbook(
+            [
+                {
+                    "date_time": START + pd.Timedelta(seconds=offset),
+                    "DevKey": point,
+                    "signal_description": name,
+                    "sporocilo": "KONEC->ZAČETEK Na objektu",
+                    "Stanje": "ZAČETEK",
+                }
+                for offset, (point, name) in enumerate(names.items())
+            ]
+        )
+
+        families = build_clustering_input(frame).set_index("DevKey")["point_family"]
+
+        for point in ("POINT_FULL", "POINT_DIST", "POINT_OVERCURRENT", "POINT_AUTONOMOUS"):
+            self.assertEqual(families[point], "protection", point)
+        for point in ("POINT_RELAY_FAULT", "POINT_AUX_BREAKER"):
+            self.assertNotEqual(families[point], "protection", point)
+
 
 if __name__ == "__main__":
     unittest.main()

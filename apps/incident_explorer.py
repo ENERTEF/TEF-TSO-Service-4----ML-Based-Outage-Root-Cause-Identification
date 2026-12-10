@@ -139,7 +139,7 @@ CURATED_SAMPLE_SPECS: Final[tuple[CuratedSampleSpec, ...]] = (
             anchor_time=pd.Timestamp("2024-12-16 08:31:59"),
             source_model="v2.0",
             note=(
-                "All 115 v2.0 members share one receipt timestamp, while their messages embed 92 "
+                "All 143 v2.0 members share one receipt timestamp, while their messages embed 109 "
                 "adjusted source times spanning multiple days. Model boundaries are not physically "
                 "interpretable until receipt and effective event time are separated."
             ),
@@ -155,7 +155,7 @@ CURATED_SAMPLE_SPECS: Final[tuple[CuratedSampleSpec, ...]] = (
             anchor_time=pd.Timestamp("2026-05-13 08:09:34.476"),
             source_model="v2.0",
             note=(
-                "This 1,007-event episode overlaps an IZKLOPI window, followed by test-mode and DAP "
+                "This 2,103-event episode overlaps an IZKLOPI window, followed by test-mode and DAP "
                 "chatter-suppression context. It is a contamination diagnostic, not a clean "
                 "provisional-restoration benchmark."
             ),
@@ -171,7 +171,7 @@ CURATED_SAMPLE_SPECS: Final[tuple[CuratedSampleSpec, ...]] = (
             anchor_time=pd.Timestamp("2025-05-27 09:00:59.710"),
             source_model="v2.0",
             note=(
-                "Test mode was enabled five minutes before this 1,953-event burst. Paired state "
+                "Test mode was enabled five minutes before this 4,237-event burst. Paired state "
                 "reports about 0.07–0.12 seconds apart plus 20–45-second chatter satisfy the literal "
                 "retry timing rule but do not demonstrate a physical breaker retry."
             ),

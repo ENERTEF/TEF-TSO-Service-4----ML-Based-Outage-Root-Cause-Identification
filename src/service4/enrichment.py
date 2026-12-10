@@ -27,6 +27,16 @@ FAST_RETRY_MAX: Final[pd.Timedelta] = pd.Timedelta(seconds=10)
 DELAYED_RETRY_MIN: Final[pd.Timedelta] = pd.Timedelta(seconds=20)
 DELAYED_RETRY_MAX: Final[pd.Timedelta] = pd.Timedelta(seconds=45)
 
+PROTECTION_NAME_PATTERN: Final[str] = r"ZAŠČIT|KRATK|DIST\.Z|SPROŽ|BUCHHOLZ|ZEMELJSKI STIK|ZEMLJOST|APV"
+# Point names also abbreviate protection functions, which the full-word pattern misses
+# (for example "DIST. ZAŠČ 3F", "PRETOKOV. ZAŠČ.", "USM.OBČUT.ZEM.Z").
+ABBREVIATED_PROTECTION_PATTERN: Final[str] = r"ZAŠČ|ZAŠ\.|ZAŠ$|\bZŠ\b|DIST\. |DIF\.Z\.|ZEM\. STIK|ZEM\.Z$|PRETOK\.ZA$"
+# Abbreviated names that report protection equipment health, supply, communication or
+# configuration rather than a protection operation.
+NON_OPERATION_PROTECTION_PATTERN: Final[str] = (
+    r"^OKV|OKV\.|OKVA|^I\.A\.|^I\.KO\.|^AVT[. ]|ETH|^E\.SW|^KOM\.|NASTAV|BLOK|NI PRIP|IZPAD|ZVE\.|POGON|NAPAJ|RAČ\.POL|OMOG"
+)
+
 STATE_TOKEN_PATTERN: Final[str] = r"[A-ZČŠŽ]+\.?"
 STATE_PATH_PATTERN: Final[str] = (
     rf"(?P<state_path>"
@@ -412,11 +422,11 @@ def classify_logbook(logbook: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]
         r"IZPAD ZVEZE|IZP\.KOM|NAPAKA NA KP|KOMUNIK", case=False, regex=True, na=False
     ).fillna(False) & message.str.contains(r"ZAČETEK->KONEC|^KONEC(?:\s|$)", regex=True, na=False).fillna(False)
     is_protection_evidence = description.str.contains(
-        r"ZAŠČIT|KRATK|DIST\.Z|SPROŽ|BUCHHOLZ|ZEMELJSKI STIK|ZEMLJOST|APV",
-        case=False,
-        regex=True,
-        na=False,
-    ).fillna(False)
+        PROTECTION_NAME_PATTERN, case=False, regex=True, na=False
+    ).fillna(False) | (
+        description.str.contains(ABBREVIATED_PROTECTION_PATTERN, case=False, regex=True, na=False).fillna(False)
+        & ~description.str.contains(NON_OPERATION_PROTECTION_PATTERN, case=False, regex=True, na=False).fillna(False)
+    )
     is_switching_evidence = is_switching_signal & message.str.contains("->", regex=False, na=False).fillna(False)
 
     scan_trigger_evidence_type = pd.Series(pd.NA, index=logbook.index, dtype="string")
