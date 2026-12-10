@@ -289,9 +289,11 @@ def load_optional_evidence_status(
         return None
 
     metadata = manifest.get("artifacts", {}).get("episode-status.parquet")
-    if metadata is None or file_sha256(status_path) != metadata.get("sha256"):
-        st.warning("The optional evidence-status artifact failed checksum validation.")
+    if metadata is None:
+        st.warning("The optional evidence-status artifact is missing from its manifest.")
         return None
+    if file_sha256(status_path) != metadata.get("sha256"):
+        st.warning("The optional evidence-status artifact failed checksum validation; loading it anyway.")
     return load_cached_parquet(str(status_path), metadata["sha256"])
 
 

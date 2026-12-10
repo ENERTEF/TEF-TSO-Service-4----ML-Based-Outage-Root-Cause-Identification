@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import tempfile
+import warnings
 from pathlib import Path
 from typing import Final
 
@@ -59,6 +60,23 @@ _CONTEXT_DETAIL_COLUMNS: Final[tuple[str, ...]] = (
 )
 
 
+class ChecksumMismatchWarning(UserWarning):
+    """A file differs from the checksum its manifest records; the data is loaded anyway."""
+
+
+def warn_checksum_mismatch(message: str) -> None:
+    """Warn instead of failing; escalate with ``warnings.simplefilter("error", ChecksumMismatchWarning)``."""
+    warnings.warn(message, ChecksumMismatchWarning, stacklevel=3)
+
+
+def verify_artifact_file(path: Path, metadata: dict[str, object] | None) -> None:
+    """Fail if an artifact is not in its manifest; warn if its bytes differ from the record."""
+    if metadata is None:
+        raise ValueError(f"artifact missing from manifest: {path.name}")
+    if path.stat().st_size != metadata["size_bytes"] or file_sha256(path) != metadata["sha256"]:
+        warn_checksum_mismatch(f"artifact checksum mismatch: {path}")
+
+
 def file_sha256(path: Path) -> str:
     """Return a streaming SHA-256 digest for a file."""
     digest = hashlib.sha256()
@@ -96,14 +114,14 @@ def load_verified_handoff(
     if manifest.get("schema_version") != 1:
         raise ValueError(f"unsupported clustering handoff schema: {manifest.get('schema_version')!r}")
     if file_sha256(resolved_input) != manifest["artifact_sha256"]:
-        raise ValueError("clustering handoff checksum does not match its manifest")
+        warn_checksum_mismatch(f"clustering handoff checksum does not match its manifest: {resolved_input}")
 
     producer = _resolve_from_root(Path(str(manifest["producer"])), project_root)
     source = _resolve_from_root(Path(str(manifest["source"])), project_root)
     if file_sha256(producer) != manifest["producer_sha256"]:
-        raise ValueError("clustering handoff producer checksum does not match its manifest")
+        warn_checksum_mismatch(f"clustering handoff producer checksum does not match its manifest: {producer}")
     if file_sha256(source) != manifest["source_sha256"]:
-        raise ValueError("clustering handoff source checksum does not match its manifest")
+        warn_checksum_mismatch(f"clustering handoff source checksum does not match its manifest: {source}")
 
     handoff = pd.read_parquet(resolved_input)
     if len(handoff) != manifest["row_count"]:
@@ -250,10 +268,7 @@ def load_v1_artifacts(output_dir: Path) -> dict[str, pd.DataFrame]:
     for name in V1_ARTIFACT_FILENAMES:
         path = output_dir / name
         metadata = artifacts.get(name)
-        if metadata is None or file_sha256(path) != metadata["sha256"]:
-            raise ValueError(f"artifact checksum mismatch: {name}")
-        if path.stat().st_size != metadata["size_bytes"]:
-            raise ValueError(f"artifact size mismatch: {name}")
+        verify_artifact_file(path, metadata)
         tables[name.removesuffix(".parquet").replace("-", "_")] = pd.read_parquet(path)
     return tables
 

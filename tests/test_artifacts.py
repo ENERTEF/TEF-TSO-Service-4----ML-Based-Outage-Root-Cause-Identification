@@ -3,14 +3,17 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 
 import pandas as pd
 from service4.artifacts import (
     V1_ARTIFACT_FILENAMES,
+    ChecksumMismatchWarning,
     build_v1_artifacts,
     file_sha256,
     load_v1_artifacts,
+    load_verified_handoff,
 )
 from service4.artifacts_v1_1 import (
     V1_1_ARTIFACT_FILENAMES,
@@ -30,32 +33,8 @@ class V1ArtifactsTest(unittest.TestCase):
     def test_builds_reloads_and_rebuilds_identically(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
-            data_dir = root / "data"
-            data_dir.mkdir()
-            producer = root / "producer.py"
-            source = data_dir / "source.parquet"
-            producer.write_text("# fixture producer\n", encoding="utf-8")
-            source.write_text("fixture source\n", encoding="utf-8")
-
-            handoff = self._handoff()
-            input_path = data_dir / "handoff.parquet"
-            handoff.to_parquet(input_path, index=False)
-            input_manifest = data_dir / "handoff.manifest.json"
-            input_manifest.write_text(
-                json.dumps(
-                    {
-                        "schema_version": 1,
-                        "artifact_sha256": file_sha256(input_path),
-                        "producer": "producer.py",
-                        "producer_sha256": file_sha256(producer),
-                        "source": "data/source.parquet",
-                        "source_sha256": file_sha256(source),
-                        "row_count": len(handoff),
-                    }
-                ),
-                encoding="utf-8",
-            )
-            output_dir = data_dir / "service4-state-machine-v1"
+            input_path, input_manifest = self._write_handoff(root)
+            output_dir = root / "data" / "service4-state-machine-v1"
 
             first_manifest = build_v1_artifacts(
                 input_path,
@@ -81,6 +60,63 @@ class V1ArtifactsTest(unittest.TestCase):
                     file_sha256(output_dir / name),
                     first_manifest["artifacts"][name]["sha256"],
                 )
+
+    def test_checksum_mismatch_warns_and_loads(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            input_path, input_manifest = self._write_handoff(root)
+            output_dir = root / "data" / "service4-state-machine-v1"
+            build_v1_artifacts(input_path, input_manifest, output_dir, project_root=root)
+            (root / "producer.py").write_text("# edited producer\n", encoding="utf-8")
+            episodes_path = output_dir / "episodes.parquet"
+            pd.read_parquet(episodes_path).to_parquet(episodes_path, index=False, compression="gzip")
+
+            with self.assertWarns(ChecksumMismatchWarning):
+                handoff, _ = load_verified_handoff(input_path, input_manifest, project_root=root)
+            with self.assertWarns(ChecksumMismatchWarning):
+                tables = load_v1_artifacts(output_dir)
+            self.assertEqual(len(handoff), 3)
+            self.assertEqual(len(tables["episodes"]), 1)
+
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", ChecksumMismatchWarning)
+                with self.assertRaises(ChecksumMismatchWarning):
+                    load_v1_artifacts(output_dir)
+
+            manifest_path = output_dir / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            del manifest["artifacts"]["episodes.parquet"]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_v1_artifacts(output_dir)
+
+    def _write_handoff(self, root: Path) -> tuple[Path, Path]:
+        data_dir = root / "data"
+        data_dir.mkdir()
+        producer = root / "producer.py"
+        source = data_dir / "source.parquet"
+        producer.write_text("# fixture producer\n", encoding="utf-8")
+        source.write_text("fixture source\n", encoding="utf-8")
+
+        handoff = self._handoff()
+        input_path = data_dir / "handoff.parquet"
+        handoff.to_parquet(input_path, index=False)
+        input_manifest = data_dir / "handoff.manifest.json"
+        input_manifest.write_text(
+            json.dumps(
+                {
+                    "schema_version": 1,
+                    "artifact_sha256": file_sha256(input_path),
+                    "producer": "producer.py",
+                    "producer_sha256": file_sha256(producer),
+                    "source": "data/source.parquet",
+                    "source_sha256": file_sha256(source),
+                    "row_count": len(handoff),
+                }
+            ),
+            encoding="utf-8",
+        )
+        return input_path, input_manifest
 
     @staticmethod
     def _handoff() -> pd.DataFrame:

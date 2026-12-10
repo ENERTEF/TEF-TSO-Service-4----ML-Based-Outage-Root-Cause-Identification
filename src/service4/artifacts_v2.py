@@ -10,7 +10,7 @@ from typing import Final
 
 import pandas as pd
 
-from service4.artifacts import file_sha256, find_project_root, load_verified_handoff
+from service4.artifacts import file_sha256, find_project_root, load_verified_handoff, verify_artifact_file
 from service4.state_machine_v2 import (
     ASSET_EPISODE_GRAMMAR_VERSION,
     MAX_EPISODE_DURATION,
@@ -210,10 +210,7 @@ def load_v2_artifacts(output_dir: Path) -> dict[str, pd.DataFrame]:
     for name in V2_ARTIFACT_FILENAMES:
         path = output_dir / name
         metadata = metadata_by_name.get(name)
-        if metadata is None or file_sha256(path) != metadata["sha256"]:
-            raise ValueError(f"artifact checksum mismatch: {name}")
-        if path.stat().st_size != metadata["size_bytes"]:
-            raise ValueError(f"artifact size mismatch: {name}")
+        verify_artifact_file(path, metadata)
         tables[name.removesuffix(".parquet").replace("-", "_")] = pd.read_parquet(path)
     return tables
 
